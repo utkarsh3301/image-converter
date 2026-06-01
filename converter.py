@@ -1,22 +1,23 @@
 import argparse
 import sys
 from pathlib import Path
+from typing import Optional
 from PIL import Image
 
 
 SUPPORTED = {".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif", ".webp"}
 
 
-def convert(input_path: Path, output_path: Path | None) -> Path:
+def convert(input_path: Path, output_path: Optional[Path]) -> Path:
     if input_path.suffix.lower() not in SUPPORTED:
         raise ValueError(f"Unsupported format: {input_path.suffix}")
-
-    img = Image.open(input_path).convert("L")
 
     if output_path is None:
         output_path = input_path.with_stem(input_path.stem + "_bw")
 
-    img.save(output_path)
+    with Image.open(input_path) as img:
+        img.convert("L").save(output_path)
+
     return output_path
 
 
@@ -36,11 +37,15 @@ def main():
         parser.error("-o/--output can only be used with a single input file")
 
     output_arg = Path(args.output) if args.output else None
+
+    if output_arg is not None and not output_arg.parent.exists():
+        parser.error(f"Output directory does not exist: {output_arg.parent}")
+
     errors = []
 
     for src in args.inputs:
         src_path = Path(src)
-        if not src_path.exists():
+        if not src_path.is_file():
             errors.append(f"Not found: {src}")
             continue
         try:
